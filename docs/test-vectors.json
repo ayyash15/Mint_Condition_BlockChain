@@ -1,0 +1,28 @@
+{
+  "scheme": "TERRALEDGER-COMMIT-V1",
+  "domain_separator_utf8": "TERRALEDGER-COMMIT-V1",
+  "vectors": [
+    {
+      "name": "first_event_no_prior",
+      "document_utf8": "TerraLedger sample deed v1\n",
+      "document_hash": "a5d555f62bddc17d56e228bd9fb1bacfa57e8b49b6eb9e8465c3ccfc31ebd15f",
+      "canonical_payload": "{\"created_at\":\"2026-12-02T00:00:00Z\",\"document_hash\":\"a5d555f62bddc17d56e228bd9fb1bacfa57e8b49b6eb9e8465c3ccfc31ebd15f\",\"event_id\":\"3f2b9c1e-0000-4000-8000-000000000001\",\"event_type\":\"DOCUMENT_ANCHORED\",\"prior_event_id\":null,\"v\":1}",
+      "event_hash": "6722effc5046d63431881f6460ffbc40562b3704c58a47e397d5b7cdd4fa84f9",
+      "secret_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "commitment": "12864ad0dfe27ad7b746bba338340f88b8752497511103705d2d6af32e427725"
+    },
+    {
+      "name": "second_event_with_prior",
+      "canonical_payload": "{\"created_at\":\"2026-12-02T00:05:00Z\",\"document_hash\":\"a5d555f62bddc17d56e228bd9fb1bacfa57e8b49b6eb9e8465c3ccfc31ebd15f\",\"event_id\":\"3f2b9c1e-0000-4000-8000-000000000002\",\"event_type\":\"DOCUMENT_ANCHORED\",\"prior_event_id\":\"3f2b9c1e-0000-4000-8000-000000000001\",\"v\":1}",
+      "event_hash": "29c9f8ab69aa99bf08aeaade7615b0a232d8c9f314d6be48c9d568c7c49de200",
+      "secret_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "commitment": "fc8ed4d8725b710fee15a45f4cdd67ace096487945cb28aa6281504f03b4f6a4"
+    },
+    {
+      "name": "modified_file_must_mismatch",
+      "document_utf8": "TerraLedger sample deed v2\n",
+      "document_hash": "6f5764c596c5c6bf881937646a1b32e3e80c51e6557676d1c3876036c53863f4",
+      "expected_match_with_vector_1": false
+    }
+  ]
+}
