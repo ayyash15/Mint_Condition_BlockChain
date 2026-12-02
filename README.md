@@ -60,7 +60,7 @@ flowchart LR
     B --> DB[(PostgreSQL)]
     B --> S3[(MinIO / S3<br/>private documents)]
     B -->|commitment C only| BC[Blockchain Service<br/>TypeScript + Fastify]
-    BC --> BF[Blockfrost API]
+    BC --> BF[Blockfrost-compatible API<br/>Demeter]
     BF --> CA[(Cardano Preprod)]
     P[Public verifier] -->|QR / report link| F
 ```
@@ -71,7 +71,7 @@ flowchart LR
 |---|---|
 | Frontend | React, TypeScript, Vite |
 | Backend | Python, FastAPI, PostgreSQL, MinIO (S3-compatible) |
-| Blockchain | TypeScript, Fastify, Mesh SDK, Blockfrost, Cardano Preprod |
+| Blockchain | TypeScript, Fastify, Mesh SDK, Cardano Preprod via a Blockfrost-compatible API (Demeter) |
 | Cryptography | SHA-256, domain-separated commitments, 256-bit random secrets |
 
 ## Repository Structure
@@ -104,7 +104,7 @@ uvicorn app.main:app --reload    # http://localhost:8000/health
 ```powershell
 cd blockchain-service
 npm install
-copy .env.example .env           # add Blockfrost Preprod key
+copy .env.example .env           # fill in values, see Configuration below
 npm test
 npm run dev
 ```
@@ -114,6 +114,17 @@ npm run dev
 _Coming soon._
 
 > A one-command Docker Compose setup is planned.
+
+## Configuration
+
+Blockchain service (`blockchain-service/.env`, never committed):
+
+| Variable | Purpose |
+|---|---|
+| `BLOCKFROST_PROJECT_ID` | API key for the Cardano Preprod provider (Blockfrost-compatible API, Demeter) |
+| `SERVICE_KEY` | Shared secret the backend sends as `X-Service-Key` |
+
+Wallet keys and API keys live only in local `.env` files. Other variables are listed in `blockchain-service/.env.example`.
 
 ## API Overview (MVP)
 

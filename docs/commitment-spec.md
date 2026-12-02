@@ -18,7 +18,7 @@ Note: H_event is concatenated as **raw bytes**, not hex text.
 - Backend: computes H_document, H_event, secret, C. Secret never leaves the backend.
 - Blockchain service: receives only C + ref, submits tx, reports status, reads metadata back.
 
-## On-chain metadata (label 7410, TBC)
+## On-chain metadata (label 7410, agreed)
 ```json
 { "7410": { "v": 1, "ref": "<event uuid>", "c": "<64-hex C>" } }
 ```
@@ -34,7 +34,8 @@ Header `X-Service-Key: <shared secret>`; service not publicly exposed.
 | GET | /tx/{tx_id}/metadata | - | `{label, c, ref}` read from chain |
 | GET | /health | - | exists |
 
-CONFIRMED = >= 5 confirmations on Preprod (TBC).
+CONFIRMED = >= 5 confirmations on Preprod (default, configurable via env in the service).
+`/anchor` idempotency: stored in the service (SQLite). Same key + same commitment returns the same tx; same key + different commitment returns `409`.
 
-## Open points for the call
-1. Metadata label  2. Confirmation threshold  3. Idempotency storage on service side
+## Agreed
+Label 7410, 5 confirmations, SQLite idempotency store, 409 on key reuse with different commitment.
