@@ -153,3 +153,54 @@ def test_reports_and_public_view(env):
 
     assert env.client.post(f"/api/reports/{rep['report_id']}/revoke", headers=h).status_code == 200
     assert env.client.get(f"/api/public/verify/{rep['token']}").status_code == 410
+
+
+def test_duplicate_file_flag_across_cases_and_resolve(env):
+    h = env.login()
+    c1, c2 = make_case(env, h), make_case(env, h, parcel_ref="KDY/999/1")
+    assert upload(env, h, c1["id"]).json()["new_flags"] == []
+    r = upload(env, h, c2["id"], name="copy.pdf").json()
+    assert r["new_flags"][0]["flag_type"] == "DUPLICATE_FILE"
+    assert "human review" in r["new_flags"][0]["description"]
+    f1 = env.client.get(f"/api/cases/{c1['id']}/flags", headers=h).json()
+    assert len(f1) == 1  # the original case is told too
+    done = env.client.post(f"/api/flags/{f1[0]['id']}/resolve", headers=h,
+                           json={"status": "resolved", "resolution_notes": "Intended re-upload"}).json()
+    assert done["status"] == "resolved" and done["resolved_at"]
+    assert env.client.get(f"/api/cases/{c1['id']}/flags?status=open", headers=h).json() == []
+    tl = env.client.get(f"/api/cases/{c2['id']}/timeline", headers=h).json()
+    assert len(tl["flags"]) == 1
+    hb = env.login("b@test.lk")
+    assert env.client.post(f"/api/flags/{f1[0]['id']}/resolve", headers=hb,
+                           json={"status": "dismissed", "resolution_notes": "not my case"}).status_code == 404
+
+
+def test_source_reference_rules(env):
+    h = env.login()
+    c1, c2 = make_case(env, h), make_case(env, h, parcel_ref="KDY/999/1")
+    body = {"source_system": "Registrar General", "reference_type": "deed_no", "reference_value": "D-1234"}
+    assert env.client.post(f"/api/cases/{c1['id']}/source-references", headers=h, json=body).json()["new_flags"] == []
+    r = env.client.post(f"/api/cases/{c2['id']}/source-references", headers=h, json=body).json()
+    assert r["new_flags"][0]["flag_type"] == "DUPLICATE_REFERENCE"
+    r = env.client.post(f"/api/cases/{c1['id']}/source-references", headers=h,
+                        json={"source_system": "Survey Dept", "reference_type": "parcel_ref", "reference_value": "OTHER/1"}).json()
+    assert r["new_flags"][0]["flag_type"] == "PARCEL_REFERENCE_MISMATCH"
+    assert len(env.client.get(f"/api/cases/{c1['id']}/source-references", headers=h).json()) == 2
+    # other organisation is unaffected and cannot see them
+    hb = env.login("b@test.lk")
+    cb = make_case(env, hb)
+    assert env.client.post(f"/api/cases/{cb['id']}/source-references", headers=hb, json=body).json()["new_flags"] == []
+
+
+def test_verify_onchain(env):
+    h = env.login()
+    case = make_case(env, h)
+    ev_id = upload(env, h, case["id"]).json()["event"]["id"]
+    assert env.client.post(f"/api/events/{ev_id}/verify-onchain", headers=h).status_code == 409
+    tx = env.client.post(f"/api/events/{ev_id}/anchor", headers=h).json()
+    assert tx["explorer_url"].endswith(tx["tx_id"]) and "preprod" in tx["explorer_url"]
+    ok = env.client.post(f"/api/events/{ev_id}/verify-onchain", headers=h).json()
+    assert ok["result"] == "VERIFIED" and ok["onchain_commitment_match"] and ok["local_commitment_valid"]
+    env.chain.tamper = True
+    bad = env.client.post(f"/api/events/{ev_id}/verify-onchain", headers=h).json()
+    assert bad["result"] == "MISMATCH" and bad["onchain_commitment_match"] is False

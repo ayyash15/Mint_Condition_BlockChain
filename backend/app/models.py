@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
 JSONType = JSON().with_variant(JSONB(), "postgresql")
-UuidArray = JSON().with_variant(ARRAY(Uuid()), "postgresql")
+UuidArray = JSON().with_variant(ARRAY(Uuid(as_uuid=False)), "postgresql")  # list of uuid strings
 
 
 def now() -> datetime:

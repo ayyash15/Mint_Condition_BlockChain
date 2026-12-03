@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import current_user, get_case
-from ..models import BlockchainTransaction, Document, ParcelCase, User, VerificationEvent
-from ..serializers import case_out, doc_out, tx_out
+from ..models import BlockchainTransaction, ConflictFlag, Document, ParcelCase, User, VerificationEvent
+from ..serializers import case_out, doc_out, flag_out, tx_out
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 
@@ -70,4 +70,5 @@ def timeline(case_id: uuid.UUID, db: Session = Depends(get_db), user: User = Dep
                     "actor": {"id": actor.id, "full_name": actor.full_name},
                     "document": doc_out(doc) if doc else None, "commitment": e.commitment,
                     "prior_event_id": e.prior_event_id, "anchor": tx_out(tx) if tx else None})
-    return {"case": case_out(c), "events": out}
+    flags = db.scalars(select(ConflictFlag).where(ConflictFlag.case_id == c.id).order_by(ConflictFlag.detected_at)).all()
+    return {"case": case_out(c), "events": out, "flags": [flag_out(f) for f in flags]}

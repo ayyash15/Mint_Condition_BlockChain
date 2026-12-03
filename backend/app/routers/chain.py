@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, get_case, get_event
-from ..models import BlockchainTransaction, User, VerificationEvent
-from ..serializers import tx_out
+from ..models import BlockchainTransaction, Document, User, VerificationEvent
+from ..serializers import explorer_url, tx_out
 from ..services.chain import ChainError, get_chain
+from ..services.events import commitment_is_valid
 
 router = APIRouter(tags=["blockchain"])
 
@@ -57,3 +58,27 @@ def get_transaction(tx_row_id: uuid.UUID, db: Session = Depends(get_db), user: U
         except ChainError:
             stale = True  # service unreachable: return last known status
     return tx_out(tx, stale=stale)
+
+
+@router.post("/api/events/{event_id}/verify-onchain")
+def verify_onchain(event_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user),
+                   chain=Depends(get_chain)):
+    """Independent check: recompute C from the stored payload + secret, then compare with the commitment
+    actually read back from the Cardano transaction metadata."""
+    ev = get_event(db, event_id, user)
+    tx = db.scalar(select(BlockchainTransaction).where(BlockchainTransaction.verification_event_id == ev.id,
+                                                       BlockchainTransaction.status != "FAILED")
+                   .order_by(BlockchainTransaction.submitted_at.desc()))
+    if not tx or not tx.tx_id:
+        raise HTTPException(409, "Event has not been anchored yet")
+    doc = db.get(Document, ev.document_id) if ev.document_id else None
+    local_ok = commitment_is_valid(ev, doc)
+    try:
+        meta = chain.tx_metadata(tx.tx_id)
+    except ChainError as e:
+        raise HTTPException(502, f"Blockchain service error: {e}")
+    onchain_ok = str(meta.get("c", "")).lower() == ev.commitment and str(meta.get("ref", "")) == str(ev.id)
+    return {"result": "VERIFIED" if (local_ok and onchain_ok) else "MISMATCH",
+            "local_commitment_valid": local_ok, "onchain_commitment_match": onchain_ok,
+            "tx_id": tx.tx_id, "network": tx.network, "tx_status": tx.status,
+            "explorer_url": explorer_url(tx.network, tx.tx_id)}

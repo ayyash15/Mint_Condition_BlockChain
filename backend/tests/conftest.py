@@ -28,12 +28,24 @@ class FakeChain:
         self.calls = []
         self.status = "PENDING"
         self.down = False
+        self.meta = {}
+        self.tamper = False
 
     def anchor(self, idempotency_key, commitment, ref):
         if self.down:
             raise ChainError("unreachable")
         self.calls.append({"idempotency_key": idempotency_key, "commitment": commitment, "ref": ref})
-        return {"tx_id": "tx_" + hashlib.sha256(commitment.encode()).hexdigest()[:16], "status": "PENDING"}
+        tx_id = "tx_" + hashlib.sha256(commitment.encode()).hexdigest()[:16]
+        self.meta[tx_id] = {"label": "7410", "c": commitment, "ref": ref}
+        return {"tx_id": tx_id, "status": "PENDING"}
+
+    def tx_metadata(self, tx_id):
+        if self.down:
+            raise ChainError("unreachable")
+        m = dict(self.meta[tx_id])
+        if self.tamper:
+            m["c"] = "0" * 64
+        return m
 
     def tx_status(self, tx_id):
         if self.down:

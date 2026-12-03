@@ -39,3 +39,16 @@ Cardano explorer link (Preprod): `https://preprod.cardanoscan.io/transaction/{tx
 Public, no login (this is the page the QR code opens: route `/verify/:token` in the frontend):
 `GET /api/public/verify/{token}` -> `{ organisation, case_reference, generated_at, expires_at, documents:[{document_type, sha256_hash, uploaded_at, anchor}], disclaimer }`
 `POST /api/public/verify/{token}/check` multipart `file` -> `{ result: MATCH|NOT_FOUND, computed_hash, document_type?, uploaded_at?, anchor? }`
+
+## Source references and conflict flags (v0.3)
+`POST /api/cases/{id}/source-references` `{ source_system, reference_type, reference_value }` -> 201 `{ reference, new_flags:[flag...] }`
+ - `reference_type` examples: `deed_no`, `folio`, `plan_no`, `parcel_ref`
+`GET /api/cases/{id}/source-references` -> `[reference...]`
+`GET /api/cases/{id}/flags?status=open` -> `[flag...]` · `flag` = `{ id, flag_type, description, related_document_ids, status: open|resolved|dismissed, resolution_notes, detected_at, resolved_at }`
+`POST /api/flags/{id}/resolve` `{ status: "resolved"|"dismissed", resolution_notes }` -> flag
+Flag types: `DUPLICATE_FILE` (same bytes already in the organisation; returned as `new_flags` from the document upload), `DUPLICATE_REFERENCE`, `PARCEL_REFERENCE_MISMATCH`. Flags ask for human review; the UI must never word them as fraud or ownership findings.
+The timeline response also has `flags:[...]` for the case.
+
+## Independent on-chain check (v0.3)
+`POST /api/events/{id}/verify-onchain` -> `{ result: VERIFIED|MISMATCH, local_commitment_valid, onchain_commitment_match, tx_id, network, tx_status, explorer_url }`
+Recomputes C from the stored payload + secret and compares it with the commitment read back from the Cardano transaction. 409 if the event is not anchored yet. Transactions now also carry `explorer_url`.

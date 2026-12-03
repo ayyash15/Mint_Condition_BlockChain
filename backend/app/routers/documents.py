@@ -9,6 +9,8 @@ from ..db import get_db
 from ..deps import current_user, get_case, read_upload
 from ..models import Document, User
 from ..serializers import doc_out, event_out
+from ..serializers import flag_out
+from ..services.conflicts import check_duplicate_file
 from ..services.events import create_anchor_event
 from ..storage import get_storage
 
@@ -35,7 +37,8 @@ async def upload_document(case_id: uuid.UUID, file: UploadFile = File(...), docu
     db.add(doc)
     db.flush()
     event = create_anchor_event(db, case, doc, user)
+    flags = check_duplicate_file(db, case, doc)
     storage.put(doc.object_key, data)
     db.commit()
-    return {"document": doc_out(doc), "event": event_out(event),
+    return {"document": doc_out(doc), "event": event_out(event), "new_flags": [flag_out(f) for f in flags],
             "next": f"POST /api/events/{event.id}/anchor"}
