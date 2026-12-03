@@ -1,0 +1,46 @@
+# TerraLedger local stack: Postgres + MinIO + backend.
+# Blockchain service runs separately (Node) -> set CHAIN_SERVICE_URL / CHAIN_SERVICE_KEY below or in a root .env file.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: terraledger
+      POSTGRES_PASSWORD: terraledger
+      POSTGRES_DB: terraledger
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U terraledger"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  backend:
+    build: ./backend
+    depends_on:
+      db: {condition: service_healthy}
+      minio: {condition: service_started}
+    environment:
+      DATABASE_URL: postgresql+psycopg://terraledger:terraledger@db:5432/terraledger
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-dev-only-change-me}
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:-}
+      CHAIN_SERVICE_URL: ${CHAIN_SERVICE_URL:-http://host.docker.internal:3000}
+      CHAIN_SERVICE_KEY: ${CHAIN_SERVICE_KEY:-}
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["8000:8000"]
+
+volumes:
+  pgdata:
+  miniodata:
